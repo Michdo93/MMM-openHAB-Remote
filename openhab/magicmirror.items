@@ -1,0 +1,10 @@
+// Items für MMM-openHAB-Remote – nach $OPENHAB_CONF/items/ kopieren
+Group  gSpiegel             "MagicMirror"                         ["Screen"]
+Switch Spiegel_Anzeige      "Spiegel Anzeige"            (gSpiegel) ["Switch", "Power"]
+String Spiegel_Seite        "Spiegel Seite [%s]"         (gSpiegel)
+    { commandDescription=""[options="morgen=Morgen,abend=Abend,haus=Haus"] }
+String Spiegel_Meldung      "Spiegel Meldung [%s]"       (gSpiegel)
+Dimmer Spiegel_Helligkeit   "Spiegel Helligkeit [%d %%]" (gSpiegel) ["Control", "Brightness"]
+Switch Spiegel_Neuladen     "Spiegel neu laden"          (gSpiegel) { expire="5s,command=OFF" }
+Switch Spiegel_Online       "Spiegel online"             (gSpiegel) ["Status"]
+DateTime Spiegel_Beruehrung "Letzte Berührung [%1$tH:%1$tM:%1$tS]" (gSpiegel) ["Status", "Timestamp"]

@@ -1,0 +1,32 @@
+{
+  "name": "MMM-openHAB-Remote",
+  "version": "1.0.0",
+  "description": "MagicMirror² module: openHAB 5 controls the mirror (display, pages, messages, brightness) and the mirror reports back",
+  "main": "MMM-openHAB-Remote.js",
+  "author": "Michael Christian Dörflinger <michaeldoerflinger93@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/Michdo93/MMM-openHAB-Remote",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Michdo93/MMM-openHAB-Remote.git"
+  },
+  "funding": "https://buymeacoffee.com/Michdo93",
+  "keywords": [
+    "magicmirror",
+    "magicmirror2",
+    "MMM",
+    "openhab",
+    "openhab5",
+    "smarthome",
+    "smart-mirror"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "nodejs-openhab-rest-client": "^3.0.1"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
