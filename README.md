@@ -138,6 +138,12 @@ The live test expects [openHAB-Virtual-Smart-Home](https://github.com/Michdo93/o
 [MMM-Voice-Offline](https://github.com/Michdo93/MMM-Voice-Offline) ·
 for Node-RED: [node-red-contrib-openhab5](https://github.com/Michdo93/node-red-contrib-openhab5)
 
+## Changelog
+
+- **1.1.1** – voice sentences with conjugated verbs ("schaltet", "macht") are normalized before they go to the openHAB interpreter.
+- **1.1.0** – profile, person, gesture and voice items; voice interpreter.
+- **1.0.0** – first release.
+
 ## License
 
 MIT – see [LICENSE](LICENSE).

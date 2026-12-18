@@ -19,6 +19,17 @@ function aehnlichkeit (a, b) {
   return 1 - z[b.length] / Math.max(a.length, b.length, 1);
 }
 
+/* openHABs eingebauter Interpreter versteht nur bestimmte Verbformen ("schalte", "mach").
+ * Whisper schreibt aber oft "schaltet" oder "mache". Liefert den angeglichenen Satz oder null. */
+const VERBEN = { schaltet: "schalte", schalten: "schalte", schalt: "schalte",
+  macht: "mach", mache: "mach", machen: "mach" };
+function verbAngleichen (text) {
+  const woerter = normal(text).split(" ");
+  if (!VERBEN[woerter[0]]) return null;
+  woerter[0] = VERBEN[woerter[0]];
+  return woerter.join(" ");
+}
+
 /* Liefert den korrigierten Satz oder null, wenn nichts Passendes gefunden wurde. */
 function korrigieren (text, labels, schwelle = 0.75) {
   const woerter = normal(text).split(" ");
@@ -41,4 +52,4 @@ function korrigieren (text, labels, schwelle = 0.75) {
   return woerter.join(" ");
 }
 
-module.exports = { korrigieren, aehnlichkeit, normal };
+module.exports = { korrigieren, verbAngleichen, aehnlichkeit, normal };

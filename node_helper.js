@@ -7,7 +7,7 @@ const NodeHelper = require("node_helper");
 const Log = require("logger");
 const { Voice } = require("nodejs-openhab-rest-client");
 const { OpenHABBridge } = require("./openhab_bridge");
-const { korrigieren } = require("./labels");
+const { korrigieren, verbAngleichen } = require("./labels");
 
 module.exports = NodeHelper.create({
   start () { this.instanzen = {}; },
@@ -40,16 +40,17 @@ module.exports = NodeHelper.create({
     const fragen = (satz) => voice.interpretTextBatch(satz, [k.interpreterId || "system"], k.language || "de");
     let antwort = await fragen(text);
     if (antwort && antwort.error && k.labelCorrection !== false) {
-      // Gegenstand nicht gefunden? Mit den Item-Labels korrigieren und noch einmal fragen
+      // Nicht verstanden? Verbform angleichen und Gegenstand mit den Item-Labels korrigieren
       if (!i.labels) {
         const alle = await i.bridge.items.getItems({ fields: "name,label", recursive: false });
         i.labels = Array.isArray(alle) ? alle.map((x) => x.label).filter(Boolean) : [];
       }
-      const neu = korrigieren(text, i.labels);
-      if (neu) {
+      const verb = verbAngleichen(text) || text;
+      const versuche = [verb !== text ? verb : null, korrigieren(verb, i.labels)].filter(Boolean);
+      for (const neu of versuche) {
         Log.info(`MMM-openHAB-Remote: korrigiert "${text}" → "${neu}"`);
-        const zweite = await fragen(neu);
-        if (!zweite.error) antwort = zweite;
+        const weiterer = await fragen(neu);
+        if (!weiterer.error) { antwort = weiterer; break; }
       }
     }
     let meldung;
