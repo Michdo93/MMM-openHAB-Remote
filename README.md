@@ -107,6 +107,28 @@ then
 end
 ```
 
+### Switch items from other modules (since 1.2.0)
+
+Any module can switch an openHAB item by sending a notification – no rule needed.
+That makes gestures, voice commands or buttons work directly on your smart home:
+
+```js
+this.sendNotification("OPENHAB_COMMAND", { item: "Bad_Licht", command: "ON" });
+this.sendNotification("OPENHAB_UPDATE",  { item: "Spiegel_Status", state: "bereit" });
+```
+
+With [MMM-Face-Gesture](https://github.com/Michdo93/MMM-Face-Gesture):
+
+```js
+gestureActions: {
+  THUMBS_UP: { notification: "OPENHAB_COMMAND", payload: { item: "Wohnzimmer_Licht", command: "ON" } }
+}
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `commandItems` | `"*"` | items other modules may switch: `"*"` = all, or a list like `["Bad_Licht"]`, `[]` = none |
+
 ### Example rule (openHAB Rules DSL)
 
 ```
@@ -140,6 +162,7 @@ for Node-RED: [node-red-contrib-openhab5](https://github.com/Michdo93/node-red-c
 
 ## Changelog
 
+- **1.2.0** – `OPENHAB_COMMAND` / `OPENHAB_UPDATE`: other modules switch items directly (option `commandItems`); the interpreter's answer is also sent as `VOICE_ANSWER` `{ ok, text }` (MMM-Voice-Offline 1.1.0 shows it).
 - **1.1.1** – voice sentences with conjugated verbs ("schaltet", "macht") are normalized before they go to the openHAB interpreter.
 - **1.1.0** – profile, person, gesture and voice items; voice interpreter.
 - **1.0.0** – first release.

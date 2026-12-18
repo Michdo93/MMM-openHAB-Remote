@@ -1,9 +1,11 @@
+/* global Module, Log, MM */
 /* MMM-openHAB-Remote
  * openHAB steuert den MagicMirror²: Anzeige an/aus (z. B. nach Präsenz),
  * Seiten wechseln, Meldungen einblenden, Helligkeit, Neuladen.
  * Der Spiegel meldet zurück, dass er läuft und wann er berührt wurde.
  * Ab 1.1.0 auch: Profil (beide Richtungen), erkannte Person, Geste und Sprachbefehl –
  * passend zu MMM-ProfileSwitcher, MMM-Face-Gesture und MMM-Voice-Offline.
+ * Ab 1.2.0: andere Module schalten Items mit OPENHAB_COMMAND / OPENHAB_UPDATE.
  */
 Module.register("MMM-openHAB-Remote", {
   defaults: {
@@ -34,7 +36,10 @@ Module.register("MMM-openHAB-Remote", {
     interpreterId: "system",   // openHABs eingebauter Interpreter versteht de, en, fr, es
     labelCorrection: true,     // Erkennungsfehler mit den Item-Labels ausgleichen
     language: "de",
-    showAnswer: true           // Antwort von openHAB als Meldung zeigen
+    showAnswer: true,          // Antwort von openHAB als Meldung zeigen
+    // Andere Module (Gesten, Sprache, Tasten …) dürfen über die Notifications
+    // OPENHAB_COMMAND / OPENHAB_UPDATE Items schalten. "*" = alle Items, [] = keine
+    commandItems: "*"
   },
 
   getTranslations () { return { de: "translations/de.json", en: "translations/en.json" }; },
@@ -73,6 +78,15 @@ Module.register("MMM-openHAB-Remote", {
     } else if (notification === "USERS_LOGOUT") {
       (payload || []).forEach((n) => this.personen.delete(n));
       this.melden("person", this.personen.size ? [...this.personen].join(",") : this.config.noPerson);
+    } else if ((notification === "OPENHAB_COMMAND" || notification === "OPENHAB_UPDATE") && payload) {
+      // { item: "Bad_Licht", command: "ON" } bzw. { item: "…", state: "…" }
+      const erlaubt = this.config.commandItems === "*" ||
+        (Array.isArray(this.config.commandItems) && this.config.commandItems.includes(payload.item));
+      const wert = notification === "OPENHAB_COMMAND" ? payload.command : payload.state;
+      if (!payload.item || wert === undefined) return;
+      if (!erlaubt) { Log.warn(`${this.name}: ${payload.item} steht nicht in commandItems`); return; }
+      this.sendSocketNotification("OH_SEND", { id: this.identifier, item: payload.item, value: wert,
+        update: notification === "OPENHAB_UPDATE" });
     } else if (notification === "GESTURE" && payload) {
       this.melden("gesture", payload.name);
     } else if (notification === "VOICE_TEXT" && payload) {
@@ -104,6 +118,8 @@ Module.register("MMM-openHAB-Remote", {
   socketNotificationReceived (notification, p) {
     if (!p || p.id !== this.identifier) return;
     if (notification === "OH_ANSWER") {
+      // Für MMM-Voice-Offline (Feedback in der Bildmitte) und andere Module
+      this.sendNotification("VOICE_ANSWER", { ok: !!p.ok, text: p.text, source: "openHAB" });
       if (this.config.showAnswer && p.text) {
         this.sendNotification("SHOW_ALERT", { type: "notification", title: "openHAB", message: p.text,
           timer: this.config.messageSeconds * 1000 });

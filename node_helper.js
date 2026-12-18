@@ -29,6 +29,14 @@ module.exports = NodeHelper.create({
       await i.bridge.postUpdate(item, payload.value);
     }
     if (notification === "OH_INTERPRET") await this.interpretieren(payload.id, payload.text);
+    if (notification === "OH_SEND") {
+      const i = this.instanzen[payload.id];
+      if (!i) return;
+      const antwort = payload.update ? await i.bridge.postUpdate(payload.item, payload.value)
+        : await i.bridge.sendCommand(payload.item, payload.value);
+      if (antwort && antwort.error) Log.warn(`MMM-openHAB-Remote: ${payload.item} ← ${payload.value}: ${antwort.error}`);
+      else Log.info(`MMM-openHAB-Remote: ${payload.item} ← ${payload.value}`);
+    }
   },
 
   // Freien Text an openHABs Sprach-Interpreter geben ("schalte die Deckenlampe ein")
@@ -61,7 +69,7 @@ module.exports = NodeHelper.create({
       meldung = typeof antwort === "string" ? antwort : "Ok.";
     }
     Log.info(`MMM-openHAB-Remote: "${text}" → ${meldung}`);
-    this.sendSocketNotification("OH_ANSWER", { id, text: meldung });
+    this.sendSocketNotification("OH_ANSWER", { id, text: meldung, ok: !(antwort && antwort.error) });
   },
 
   befehl (cmd) {
