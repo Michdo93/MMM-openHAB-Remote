@@ -2,6 +2,8 @@
  * openHAB steuert den MagicMirror²: Anzeige an/aus (z. B. nach Präsenz),
  * Seiten wechseln, Meldungen einblenden, Helligkeit, Neuladen.
  * Der Spiegel meldet zurück, dass er läuft und wann er berührt wurde.
+ * Ab 1.1.0 auch: Profil (beide Richtungen), erkannte Person, Geste und Sprachbefehl –
+ * passend zu MMM-ProfileSwitcher, MMM-Face-Gesture und MMM-Voice-Offline.
  */
 Module.register("MMM-openHAB-Remote", {
   defaults: {
@@ -14,7 +16,11 @@ Module.register("MMM-openHAB-Remote", {
       brightness: null,  // Dimmer: 0–100 %
       reload: null,      // Switch: ON lädt den Spiegel neu
       online: null,      // Switch: der Spiegel meldet ON beim Start, OFF beim Beenden
-      touch: null        // DateTime oder String: Zeitpunkt der letzten Berührung
+      touch: null,       // DateTime oder String: Zeitpunkt der letzten Berührung
+      profile: null,     // String: aktuelles Profil – openHAB kann es auch setzen
+      person: null,      // String: erkannte Person(en) (USERS_LOGIN/USERS_LOGOUT)
+      gesture: null,     // String: letzte Geste (GESTURE)
+      voice: null        // String: letzter Sprachbefehl (VOICE_TEXT)
     },
     pages: {},           // { morgen: ["clock", "weather", "MMM-openHAB-Items"], … }
     alwaysVisible: ["alert"],
@@ -22,7 +28,13 @@ Module.register("MMM-openHAB-Remote", {
     touchThrottle: 5,    // Sekunden zwischen zwei Berührungsmeldungen
     displayOnCommand: "",
     displayOffCommand: "",
-    applyDisplayOnStart: false
+    applyDisplayOnStart: false,
+    noPerson: "niemand",       // Wert des person-Items, wenn niemand da ist
+    voiceInterpreter: false,   // true: nicht erkannte Sprachbefehle an openHAB schicken
+    interpreterId: "system",   // openHABs eingebauter Interpreter versteht de, en, fr, es
+    labelCorrection: true,     // Erkennungsfehler mit den Item-Labels ausgleichen
+    language: "de",
+    showAnswer: true           // Antwort von openHAB als Meldung zeigen
   },
 
   getTranslations () { return { de: "translations/de.json", en: "translations/en.json" }; },
@@ -31,6 +43,8 @@ Module.register("MMM-openHAB-Remote", {
     this.angezeigt = true;
     this.seite = null;
     this.letzteBeruehrung = 0;
+    this.profil = null;
+    this.personen = new Set();
     this.sendSocketNotification("OH_START", { id: this.identifier, config: this.config });
     if (this.config.items.touch) {
       const melden = () => {
@@ -41,6 +55,31 @@ Module.register("MMM-openHAB-Remote", {
       };
       document.addEventListener("click", melden, true);
       document.addEventListener("touchstart", melden, true);
+    }
+  },
+
+  melden (key, value) {
+    if (this.config.items[key]) this.sendSocketNotification("OH_REPORT", { id: this.identifier, key, value: String(value) });
+  },
+
+  notificationReceived (notification, payload) {
+    if (notification === "CHANGED_PROFILE" || notification === "CURRENT_PROFILE") {
+      // MMM-ProfileSwitcher sendet { to: "anna" }, andere Module nur "anna"
+      const profil = payload && typeof payload === "object" ? payload.to : payload;
+      if (profil && profil !== this.profil) { this.profil = profil; this.melden("profile", profil); }
+    } else if (notification === "USERS_LOGIN") {
+      (payload || []).forEach((n) => this.personen.add(n));
+      this.melden("person", [...this.personen].join(","));
+    } else if (notification === "USERS_LOGOUT") {
+      (payload || []).forEach((n) => this.personen.delete(n));
+      this.melden("person", this.personen.size ? [...this.personen].join(",") : this.config.noPerson);
+    } else if (notification === "GESTURE" && payload) {
+      this.melden("gesture", payload.name);
+    } else if (notification === "VOICE_TEXT" && payload) {
+      this.melden("voice", payload.original || payload.text);
+      if (this.config.voiceInterpreter && !payload.command) {
+        this.sendSocketNotification("OH_INTERPRET", { id: this.identifier, text: payload.text });
+      }
     }
   },
 
@@ -63,7 +102,19 @@ Module.register("MMM-openHAB-Remote", {
   },
 
   socketNotificationReceived (notification, p) {
-    if (!p || p.id !== this.identifier || notification !== "OH_REMOTE") return;
+    if (!p || p.id !== this.identifier) return;
+    if (notification === "OH_ANSWER") {
+      if (this.config.showAnswer && p.text) {
+        this.sendNotification("SHOW_ALERT", { type: "notification", title: "openHAB", message: p.text,
+          timer: this.config.messageSeconds * 1000 });
+      }
+      return;
+    }
+    if (notification !== "OH_REMOTE") return;
+    if (p.role === "profile" && p.value && p.value !== this.profil) {
+      this.profil = p.value;
+      this.sendNotification("CURRENT_PROFILE", p.value);
+    }
     if (p.role === "display") { this.angezeigt = p.value === "ON"; this.aktualisieren(); }
     if (p.role === "page") { this.seite = p.value || null; this.aktualisieren(); }
     if (p.role === "brightness") {

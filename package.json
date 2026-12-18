@@ -1,7 +1,7 @@
 {
   "name": "MMM-openHAB-Remote",
-  "version": "1.0.0",
-  "description": "MagicMirror² module: openHAB 5 controls the mirror (display, pages, messages, brightness) and the mirror reports back",
+  "version": "1.1.0",
+  "description": "MagicMirror² module: openHAB 5 controls the mirror (display, pages, messages, brightness, profile) and the mirror reports back (online, touch, profile, person, gesture, voice); free voice commands go to openHAB's interpreter",
   "main": "MMM-openHAB-Remote.js",
   "author": "Michael Christian Dörflinger <michaeldoerflinger93@gmail.com>",
   "license": "MIT",

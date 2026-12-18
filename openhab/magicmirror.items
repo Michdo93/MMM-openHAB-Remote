@@ -8,3 +8,10 @@ Dimmer Spiegel_Helligkeit   "Spiegel Helligkeit [%d %%]" (gSpiegel) ["Control", 
 Switch Spiegel_Neuladen     "Spiegel neu laden"          (gSpiegel) { expire="5s,command=OFF" }
 Switch Spiegel_Online       "Spiegel online"             (gSpiegel) ["Status"]
 DateTime Spiegel_Beruehrung "Letzte Berührung [%1$tH:%1$tM:%1$tS]" (gSpiegel) ["Status", "Timestamp"]
+
+// ab MMM-openHAB-Remote 1.1.0: Profile, Personen, Gesten, Sprache
+String Spiegel_Profil       "Spiegel Profil [%s]"        (gSpiegel)
+    { commandDescription=""[options="default=Standard,anna=Anna,ben=Ben"] }
+String Spiegel_Person       "Vor dem Spiegel [%s]"       (gSpiegel) ["Status"]
+String Spiegel_Geste        "Letzte Geste [%s]"          (gSpiegel) ["Status"]
+String Spiegel_Sprache      "Letzter Sprachbefehl [%s]"  (gSpiegel) ["Status"]

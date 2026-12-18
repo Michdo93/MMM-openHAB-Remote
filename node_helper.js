@@ -5,7 +5,9 @@
 const { exec } = require("child_process");
 const NodeHelper = require("node_helper");
 const Log = require("logger");
+const { Voice } = require("nodejs-openhab-rest-client");
 const { OpenHABBridge } = require("./openhab_bridge");
+const { korrigieren } = require("./labels");
 
 module.exports = NodeHelper.create({
   start () { this.instanzen = {}; },
@@ -22,8 +24,43 @@ module.exports = NodeHelper.create({
       const i = this.instanzen[payload.id];
       if (!i) return;
       const item = i.config.items[payload.key];
-      if (item) await i.bridge.postUpdate(item, payload.value);
+      if (!item) return;
+      if (payload.key === "profile") i.letztesProfil = payload.value;   // kein Echo zurück an den Spiegel
+      await i.bridge.postUpdate(item, payload.value);
     }
+    if (notification === "OH_INTERPRET") await this.interpretieren(payload.id, payload.text);
+  },
+
+  // Freien Text an openHABs Sprach-Interpreter geben ("schalte die Deckenlampe ein")
+  async interpretieren (id, text) {
+    const i = this.instanzen[id];
+    if (!i) return;
+    const k = i.config;
+    const voice = new Voice(i.bridge.client);
+    const fragen = (satz) => voice.interpretTextBatch(satz, [k.interpreterId || "system"], k.language || "de");
+    let antwort = await fragen(text);
+    if (antwort && antwort.error && k.labelCorrection !== false) {
+      // Gegenstand nicht gefunden? Mit den Item-Labels korrigieren und noch einmal fragen
+      if (!i.labels) {
+        const alle = await i.bridge.items.getItems({ fields: "name,label", recursive: false });
+        i.labels = Array.isArray(alle) ? alle.map((x) => x.label).filter(Boolean) : [];
+      }
+      const neu = korrigieren(text, i.labels);
+      if (neu) {
+        Log.info(`MMM-openHAB-Remote: korrigiert "${text}" → "${neu}"`);
+        const zweite = await fragen(neu);
+        if (!zweite.error) antwort = zweite;
+      }
+    }
+    let meldung;
+    if (antwort && antwort.error) {
+      const grund = /\(([^()]*)\)\s*$/.exec(antwort.error);   // Text von openHAB steht am Ende in Klammern
+      meldung = grund ? grund[1] : antwort.error;
+    } else {
+      meldung = typeof antwort === "string" ? antwort : "Ok.";
+    }
+    Log.info(`MMM-openHAB-Remote: "${text}" → ${meldung}`);
+    this.sendSocketNotification("OH_ANSWER", { id, text: meldung });
   },
 
   befehl (cmd) {
@@ -51,13 +88,14 @@ module.exports = NodeHelper.create({
     const items = config.items || {};
     // Rollen: welches Item steuert was?
     const rollen = instanz.rollen;
-    for (const rolle of ["display", "page", "message", "brightness", "reload"]) {
+    for (const rolle of ["display", "page", "message", "brightness", "reload", "profile"]) {
       if (items[rolle]) rollen[items[rolle]] = rolle;
     }
     // Startzustand holen und an den Spiegel geben
     for (const [name, rolle] of Object.entries(rollen)) {
       const i = await bridge.item(name);
       if (i.error) { Log.warn(`MMM-openHAB-Remote: ${name}: ${i.error}`); continue; }
+      if (rolle === "profile") instanz.letztesProfil = i.state;
       if (rolle !== "message" && rolle !== "reload") this.anwenden(id, rolle, i.state, true);
     }
     if (items.online) await bridge.postUpdate(items.online, "ON");
@@ -66,6 +104,11 @@ module.exports = NodeHelper.create({
     // alles andere auf Zustandsänderungen
     bridge.beobachten(Object.keys(rollen), (name, wert, alt, art) => {
       const rolle = rollen[name];
+      if (rolle === "profile") {
+        // Profil: auf Befehl und Änderung reagieren, aber nicht auf das eigene Echo
+        if (wert !== instanz.letztesProfil) { instanz.letztesProfil = wert; this.anwenden(id, rolle, wert, false); }
+        return;
+      }
       const aufBefehl = rolle === "message" || rolle === "reload";
       if ((art === "command") === aufBefehl) this.anwenden(id, rolle, wert, false);
     }, (verbunden, text) => this.sendSocketNotification("OH_CONNECTION", { id, connected: verbunden, text }),

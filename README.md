@@ -34,6 +34,10 @@ Copy [`openhab/magicmirror.items`](openhab/magicmirror.items) to `$OPENHAB_CONF/
 | `reload` | Switch | `ON` reloads the mirror |
 | `online` | Switch | the mirror sets `ON` when it starts, `OFF` when MagicMirror stops |
 | `touch` | DateTime / String | time of the last touch or click (throttled) |
+| `profile` | String | current profile – both directions: the mirror reports it, a command from openHAB sends `CURRENT_PROFILE` (since 1.1.0) |
+| `person` | String | recognized person(s) from `USERS_LOGIN`/`USERS_LOGOUT`, e.g. MMM-Face-Gesture; `noPerson` when nobody is there |
+| `gesture` | String | last gesture from `GESTURE`, e.g. `SWIPE_LEFT` (use *received update* in rules) |
+| `voice` | String | last spoken sentence from `VOICE_TEXT`, e.g. MMM-Voice-Offline |
 
 ## Configuration
 
@@ -71,8 +75,37 @@ Copy [`openhab/magicmirror.items`](openhab/magicmirror.items) to `$OPENHAB_CONF/
 | `touchThrottle` | `5` | seconds between two touch reports |
 | `displayOnCommand`, `displayOffCommand` | `""` | shell commands for the screen (run by the node helper) |
 | `applyDisplayOnStart` | `false` | run the display command for the current state at start |
+| `noPerson` | `"niemand"` | value of the `person` item when nobody is in front of the mirror |
+| `voiceInterpreter` | `false` | `true`: voice commands that no module understood (`VOICE_TEXT` with `command: null`) go to openHAB's human language interpreter |
+| `interpreterId` | `"system"` | openHAB interpreter; `system` is the built-in one (de, en, fr, es) |
+| `language` | `"de"` | language for the interpreter |
+| `labelCorrection` | `true` | if openHAB does not know the thing, replace misheard words with the most similar item label and try again ("dicken Lampe" → "Deckenlampe") |
+| `showAnswer` | `true` | show openHAB's answer ("Ok.", "Es gibt kein Objekt mit diesem Namen.") as an alert |
 
 An empty page or a page not in `pages` shows all modules. Requires the default `alert` module for messages.
+
+### Profiles, faces, gestures and voice (since 1.1.0)
+
+Together with [MMM-ProfileSwitcher](https://github.com/tosti007/MMM-ProfileSwitcher), [MMM-Face-Gesture](https://github.com/Michdo93/MMM-Face-Gesture) and [MMM-Voice-Offline](https://github.com/Michdo93/MMM-Voice-Offline) the mirror becomes a personal control panel:
+
+```js
+items: { profile: "Spiegel_Profil", person: "Spiegel_Person", gesture: "Spiegel_Geste", voice: "Spiegel_Sprache" },
+voiceInterpreter: true
+```
+
+* *"Hallo Spiegel, hier ist Anna"* → MMM-ProfileSwitcher shows Anna's modules → `Spiegel_Profil` = `anna` → an openHAB rule starts Anna's playlist and her light scene in the bathroom.
+* *"Hallo Spiegel, schalte die Deckenlampe ein"* → no mirror module knows this sentence → openHAB's interpreter switches the item labelled *Deckenlampe* and answers "Ok.".
+* An NFC tag or a presence rule in openHAB sends `Spiegel_Profil` = `ben` → the mirror switches to Ben's profile.
+
+```
+rule "Annas Profil"
+when
+    Item Spiegel_Profil changed to "anna"
+then
+    Bad_Licht_Szene.sendCommand("anna")
+    Musik_Playlist.sendCommand("Annas Morgen")
+end
+```
 
 ### Example rule (openHAB Rules DSL)
 
@@ -101,6 +134,8 @@ The live test expects [openHAB-Virtual-Smart-Home](https://github.com/Michdo93/o
 [MMM-openHAB-Floorplan](https://github.com/Michdo93/MMM-openHAB-Floorplan) ·
 [MMM-openHAB-QuickWatch](https://github.com/Michdo93/MMM-openHAB-QuickWatch) ·
 [MMM-openHAB-Remote](https://github.com/Michdo93/MMM-openHAB-Remote) ·
+[MMM-Face-Gesture](https://github.com/Michdo93/MMM-Face-Gesture) ·
+[MMM-Voice-Offline](https://github.com/Michdo93/MMM-Voice-Offline) ·
 for Node-RED: [node-red-contrib-openhab5](https://github.com/Michdo93/node-red-contrib-openhab5)
 
 ## License
